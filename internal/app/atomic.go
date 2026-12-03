@@ -1,6 +1,7 @@
 package app
 
 import (
+	"crypto/rand"
 	"os"
 	"path/filepath"
 )
@@ -12,14 +13,21 @@ func writeFileAtomic(path string, b []byte, perm os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	part := path + ".part"
-	if err := os.WriteFile(part, b, perm); err != nil {
-		os.Remove(part)
+	// Each writer owns its temporary file. Never truncate or remove an
+	// existing entry, even when another save is in progress.
+	part := filepath.Join(filepath.Dir(path), ".cloudy-"+rand.Text()+".part")
+	f, err := os.OpenFile(part, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(part, path); err != nil {
-		os.Remove(part)
+	defer os.Remove(part)
+	_, err = f.Write(b)
+	closeErr := f.Close()
+	if err != nil {
 		return err
 	}
-	return nil
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(part, path)
 }

@@ -15,8 +15,8 @@ func TestSettingsSaveAtomic(t *testing.T) {
 	if err := s.save(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(path + ".part"); !os.IsNotExist(err) {
-		t.Fatal("left the .part file behind")
+	if files, err := os.ReadDir(filepath.Dir(path)); err != nil || len(files) != 1 || files[0].Name() != filepath.Base(path) {
+		t.Fatalf("unexpected files after save: %v, %v", files, err)
 	}
 	if got := loadSettingsFrom(path).Volume; got != 0.37 {
 		t.Fatalf("volume read back as %v", got)

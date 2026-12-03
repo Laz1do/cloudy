@@ -9,6 +9,31 @@ import (
 	"netease-music-mygo/internal/netease"
 )
 
+// An occupied legacy temporary name must not prevent a new download
+// folder from surviving the next launch or disturb the existing directory.
+func TestDownloadFolderPersistsWithPartDirectory(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "settings.json")
+	a := testDownloadApp(t)
+	a.dl.artDir = t.TempDir()
+	a.settings.path = path
+	if err := a.settings.save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path+".part", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(t.TempDir(), "我的 Music")
+	a.setDownloadFolder(want)
+	restarted := &app{settings: loadSettingsFrom(path)}
+	if got := restarted.downloadFolder(); got != want {
+		t.Fatalf("after restart: %q, want %q", got, want)
+	}
+	if info, err := os.Stat(path + ".part"); err != nil || !info.IsDir() {
+		t.Fatal("changed the existing directory", err)
+	}
+}
+
 // Songs queued while the download folder cannot be made are kept, to be
 // tried again once it can (#125).
 func TestDownloadsWaitForFolder(t *testing.T) {
